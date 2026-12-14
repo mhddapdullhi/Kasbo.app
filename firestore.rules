@@ -1,0 +1,732 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'cuteypa252@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        )
+      );
+    }
+
+    function isBrandUser() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'brand';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isTimestampOrIso(val) {
+      return val is timestamp || (val is string && val.size() >= 10 && val.size() <= 64);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Helpers
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'role', 'status', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'role', 'status', 'name', 'handle', 'email', 'bio', 'location',
+          'avatarUrl', 'niche', 'companyName', 'website', 'brandCategory',
+          'language', 'showOnPublicLeaderboards', 'levelName', 'levelNumber',
+          'completedCampaignsCount', 'nextLevelTarget', 'kycVerified',
+          'taxFormSubmitted', 'twoFactorEnabled', 'autoWithdrawThreshold',
+          'currency', 'notificationPrefs', 'savedCampaignIds', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.role in ['creator', 'brand', 'admin']
+        && data.status in ['active', 'pending', 'suspended']
+        && isValidStr(data.name, 1, 100)
+        && isValidStr(data.email, 3, 160)
+        && isValidOptStr(data, 'handle', 80)
+        && isValidOptStr(data, 'bio', 400)
+        && isValidOptStr(data, 'location', 100)
+        && isValidOptStr(data, 'avatarUrl', 350000)
+        && isValidOptStr(data, 'niche', 100)
+        && isValidOptStr(data, 'companyName', 120)
+        && isValidOptStr(data, 'website', 300)
+        && isValidOptStr(data, 'brandCategory', 80)
+        && isValidOptStr(data, 'language', 40)
+        && isValidOptBool(data, 'showOnPublicLeaderboards')
+        && isValidOptStr(data, 'levelName', 80)
+        && isValidOptNum(data, 'levelNumber', 1, 100)
+        && isValidOptNum(data, 'completedCampaignsCount', 0, 100000)
+        && isValidOptNum(data, 'nextLevelTarget', 1, 100000)
+        && isValidOptBool(data, 'kycVerified')
+        && isValidOptBool(data, 'taxFormSubmitted')
+        && isValidOptBool(data, 'twoFactorEnabled')
+        && isValidOptNum(data, 'autoWithdrawThreshold', 0, 100000)
+        && (!('currency' in data) || data.currency == 'USD')
+        && (!('notificationPrefs' in data) || (
+          data.notificationPrefs is map &&
+          data.notificationPrefs.keys().hasOnly(['campaignInvites', 'submissionStatus', 'brandFeedback', 'walletPayouts'])
+        ))
+        && (!('savedCampaignIds' in data) || (
+          data.savedCampaignIds is list && data.savedCampaignIds.size() <= 100 &&
+          (data.savedCampaignIds.size() == 0 || data.savedCampaignIds[0] is string)
+        ))
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidCreatorRegistration(data) {
+      return data.keys().hasAll(['uid', 'name', 'handle', 'email', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'handle', 'email', 'niche', 'location', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidStr(data.name, 1, 100)
+        && isValidStr(data.handle, 1, 80)
+        && isValidStr(data.email, 3, 160)
+        && isValidOptStr(data, 'niche', 100)
+        && isValidOptStr(data, 'location', 100)
+        && data.status in ['active', 'pending', 'suspended']
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidBrandRegistration(data) {
+      return data.keys().hasAll(['uid', 'companyName', 'contactName', 'contactEmail', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'companyName', 'contactName', 'contactEmail', 'brandCategory', 'website', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidStr(data.companyName, 1, 120)
+        && isValidStr(data.contactName, 1, 100)
+        && isValidStr(data.contactEmail, 3, 160)
+        && isValidOptStr(data, 'brandCategory', 80)
+        && isValidOptStr(data, 'website', 300)
+        && data.status in ['pending', 'active', 'rejected']
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'id', 'brandName', 'title', 'contentRequirement',
+          'deliverablesRequired', 'rewardAmount', 'deadline', 'platform',
+          'totalSlots', 'filledSlots'
+        ])
+        && data.keys().hasOnly([
+          'id', 'createdBy', 'status', 'brandName', 'brandCategory', 'contentLabel',
+          'title', 'imageUrl', 'accentTone', 'contentRequirement', 'fullBrief',
+          'rules', 'deliverablesRequired', 'deliverableFormat', 'rewardAmount',
+          'deadline', 'platform', 'verificationRequired', 'minFollowers',
+          'totalSlots', 'filledSlots', 'totalBudget', 'paidOutAmount', 'rateLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidOptStr(data, 'createdBy', 128)
+        && (!('status' in data) || data.status in ['Active', 'active', 'Pending Approval', 'Paused', 'Completed', 'completed', 'open', 'Open'])
+        && isValidStr(data.brandName, 1, 100)
+        && isValidOptStr(data, 'brandCategory', 80)
+        && (!('contentLabel' in data) || data.contentLabel in ['Music', 'Logo', 'Clipping', 'UGC'])
+        && isValidStr(data.title, 1, 160)
+        && isValidOptStr(data, 'imageUrl', 500)
+        && isValidOptStr(data, 'accentTone', 32)
+        && isValidStr(data.contentRequirement, 1, 400)
+        && isValidOptStr(data, 'fullBrief', 2000)
+        && (!('rules' in data) || (
+          data.rules is list && data.rules.size() <= 20 &&
+          (data.rules.size() == 0 || data.rules[0] is string)
+        ))
+        && isValidNum(data.deliverablesRequired, 1, 20)
+        && isValidOptStr(data, 'deliverableFormat', 80)
+        && isValidNum(data.rewardAmount, 1, 100000)
+        && isValidStr(data.deadline, 4, 40)
+        && data.platform in ['TikTok', 'Instagram', 'YouTube', 'Facebook']
+        && isValidOptBool(data, 'verificationRequired')
+        && isValidOptNum(data, 'minFollowers', 0, 100000000)
+        && isValidNum(data.totalSlots, 1, 10000)
+        && isValidNum(data.filledSlots, 0, 10000)
+        && isValidOptNum(data, 'totalBudget', 0, 10000000)
+        && isValidOptNum(data, 'paidOutAmount', 0, 10000000)
+        && isValidOptStr(data, 'rateLabel', 60)
+        && (!('createdAt' in data) || isTimestampOrIso(data.createdAt))
+        && (!('updatedAt' in data) || isTimestampOrIso(data.updatedAt));
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'campaignId', 'status', 'joinedAt',
+          'lastUpdatedAt', 'deliverables', 'rewardAmount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'creatorName', 'creatorHandle', 'campaignId',
+          'status', 'joinedAt', 'submittedAt', 'lastUpdatedAt', 'deliverables',
+          'rewardAmount', 'brandFeedback', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isValidOptStr(data, 'creatorName', 100)
+        && isValidOptStr(data, 'creatorHandle', 80)
+        && isValidId(data.campaignId)
+        && data.status in ['Active', 'Submitted', 'Under Review', 'Approved', 'Rejected', 'Completed']
+        && isTimestampOrIso(data.joinedAt)
+        && (!('submittedAt' in data) || isTimestampOrIso(data.submittedAt))
+        && isTimestampOrIso(data.lastUpdatedAt)
+        && data.deliverables is list
+        && data.deliverables.size() <= 20
+        && (data.deliverables.size() == 0 || data.deliverables[0] is map)
+        && isValidNum(data.rewardAmount, 0, 100000)
+        && isValidOptStr(data, 'brandFeedback', 500)
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'id', 'activityId', 'campaignId', 'platform', 'creatorId',
+          'title', 'mediaUrl', 'format', 'status', 'submittedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'activityId', 'campaignId', 'campaignTitle', 'brandName',
+          'platform', 'creatorId', 'creatorName', 'creatorHandle', 'title',
+          'mediaUrl', 'platformHandle', 'caption', 'format', 'status',
+          'reviewNotes', 'rewardAmount', 'submittedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.activityId)
+        && isValidId(data.campaignId)
+        && isValidOptStr(data, 'campaignTitle', 160)
+        && isValidOptStr(data, 'brandName', 100)
+        && data.platform in ['TikTok', 'Instagram', 'YouTube', 'Facebook']
+        && isValidId(data.creatorId)
+        && isValidOptStr(data, 'creatorName', 100)
+        && isValidOptStr(data, 'creatorHandle', 80)
+        && isValidStr(data.title, 1, 160)
+        && isValidStr(data.mediaUrl, 4, 500)
+        && isValidOptStr(data, 'platformHandle', 80)
+        && isValidOptStr(data, 'caption', 600)
+        && data.format in ['Video', 'Reel', 'Short', 'Post']
+        && data.status in ['Submitted', 'Under Review', 'Approved', 'Rejected']
+        && isValidOptStr(data, 'reviewNotes', 500)
+        && isValidOptNum(data, 'rewardAmount', 0, 100000)
+        && isTimestampOrIso(data.submittedAt)
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'type', 'title', 'counterparty', 'status',
+          'amount', 'fee', 'netAmount', 'referenceCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'creatorName', 'type', 'title', 'counterparty',
+          'status', 'amount', 'fee', 'netAmount', 'referenceCode',
+          'paymentMethodId', 'gateway', 'campaignId', 'activityId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isValidOptStr(data, 'creatorName', 100)
+        && data.type in ['Campaign Reward', 'Withdrawal']
+        && isValidStr(data.title, 1, 160)
+        && isValidStr(data.counterparty, 1, 120)
+        && data.status in ['Pending', 'Processing', 'Completed', 'Failed']
+        && isValidNum(data.amount, -100000, 100000)
+        && isValidNum(data.fee, 0, 10000)
+        && isValidNum(data.netAmount, 0, 100000)
+        && isValidStr(data.referenceCode, 3, 40)
+        && isValidOptStr(data, 'paymentMethodId', 128)
+        && isValidOptStr(data, 'gateway', 60)
+        && isValidOptStr(data, 'campaignId', 128)
+        && isValidOptStr(data, 'activityId', 128)
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidPayoutRequest(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'transactionId', 'gateway', 'amount', 'fee',
+          'netAmount', 'referenceCode', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'creatorName', 'creatorEmail', 'transactionId',
+          'paymentMethodId', 'gateway', 'maskedAccount', 'amount', 'fee',
+          'netAmount', 'referenceCode', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isValidOptStr(data, 'creatorName', 100)
+        && isValidOptStr(data, 'creatorEmail', 160)
+        && isValidId(data.transactionId)
+        && isValidOptStr(data, 'paymentMethodId', 128)
+        && data.gateway in ['Stripe Express', 'Bank ACH', 'Instant Debit', 'PayPal', 'EVC Plus', 'ZAAD', 'Sahal', 'eDahab']
+        && isValidOptStr(data, 'maskedAccount', 32)
+        && isValidNum(data.amount, 10, 100000)
+        && isValidNum(data.fee, 0, 10000)
+        && isValidNum(data.netAmount, 0, 100000)
+        && isValidStr(data.referenceCode, 3, 40)
+        && data.status in ['Pending', 'Processing', 'Completed', 'Failed']
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidPaymentMethod(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'gateway', 'label', 'maskedAccount',
+          'institution', 'isDefault', 'verified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'gateway', 'label', 'maskedAccount',
+          'institution', 'isDefault', 'verified', 'payoutSpeed', 'feeLabel',
+          'addedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && data.gateway in ['Stripe Express', 'Bank ACH', 'Instant Debit', 'PayPal', 'EVC Plus', 'ZAAD', 'Sahal', 'eDahab']
+        && isValidStr(data.label, 1, 80)
+        && isValidStr(data.maskedAccount, 4, 32)
+        && isValidStr(data.institution, 1, 80)
+        && data.isDefault is bool
+        && data.verified is bool
+        && isValidOptStr(data, 'payoutSpeed', 60)
+        && isValidOptStr(data, 'feeLabel', 60)
+        && (!('addedAt' in data) || isTimestampOrIso(data.addedAt))
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidSocialAccount(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'platform', 'connected', 'verified',
+          'followers', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'platform', 'connected', 'verified', 'handle',
+          'profileUrl', 'followers', 'engagementRate', 'verifiedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && data.platform in ['TikTok', 'Instagram', 'YouTube', 'Facebook']
+        && data.connected is bool
+        && data.verified is bool
+        && isValidOptStr(data, 'handle', 80)
+        && isValidOptStr(data, 'profileUrl', 400)
+        && isValidNum(data.followers, 0, 100000000)
+        && isValidOptStr(data, 'engagementRate', 20)
+        && (!('verifiedAt' in data) || isTimestampOrIso(data.verifiedAt))
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'message', 'kind', 'targetTab',
+          'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'message', 'kind', 'targetTab',
+          'targetId', 'read', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isValidStr(data.title, 1, 160)
+        && isValidStr(data.message, 1, 400)
+        && data.kind in ['campaign', 'review', 'wallet', 'social']
+        && data.targetTab in ['discover', 'activity', 'analytics', 'wallet', 'profile']
+        && isValidOptStr(data, 'targetId', 128)
+        && data.read is bool
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'id', 'creatorId', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'creatorId', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isValidStr(data.subject, 1, 140)
+        && isValidStr(data.category, 1, 80)
+        && isValidStr(data.message, 1, 1200)
+        && data.status in ['Open', 'Resolved']
+        && isTimestampOrIso(data.createdAt)
+        && isTimestampOrIso(data.updatedAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Users (PII isolated to owner or Admin; prevents self-assigning 'admin')
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().role in ['creator', 'brand'] &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().status == existing().status &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'handle', 'bio', 'location', 'avatarUrl', 'niche',
+            'companyName', 'website', 'brandCategory', 'language',
+            'showOnPublicLeaderboards', 'twoFactorEnabled',
+            'autoWithdrawThreshold', 'notificationPrefs', 'savedCampaignIds',
+            'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Creators Registry (Synced to Admin Dashboard; isolated from other creators)
+    match /creators/{creatorId} {
+      allow get: if isValidId(creatorId) && (isOwner(creatorId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(creatorId) && isVerified() && isValidCreatorRegistration(incoming()) && (
+        isAdmin() || (
+          isOwner(creatorId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(creatorId) && isVerified() && isValidCreatorRegistration(incoming()) && (
+        isAdmin() || (
+          isOwner(creatorId) &&
+          incoming().uid == existing().uid &&
+          incoming().status == existing().status &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'handle', 'niche', 'location', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(creatorId) && isAdmin();
+    }
+
+    // 3. Brands Registry (Synced to Admin Dashboard; only Admin can approve)
+    match /brands/{brandId} {
+      allow get: if isValidId(brandId) && (isOwner(brandId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(brandId) && isVerified() && isValidBrandRegistration(incoming()) && (
+        isAdmin() || (
+          isOwner(brandId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(brandId) && isVerified() && isValidBrandRegistration(incoming()) && (
+        isAdmin() || (
+          isOwner(brandId) &&
+          incoming().uid == existing().uid &&
+          incoming().status == existing().status &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'contactName', 'brandCategory', 'website', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(brandId) && isAdmin();
+    }
+
+    // 4. Admins Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    // 5. Campaigns (Admin publishes Active; Brands submit Pending Approval; only Admin approves)
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isSignedIn() && (
+        !('status' in existing()) ||
+        existing().status in ['Active', 'active', 'Completed', 'completed', 'open', 'Open'] ||
+        (('createdBy' in existing()) && existing().createdBy == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        !('status' in resource.data) ||
+        resource.data.status in ['Active', 'active', 'Completed', 'completed', 'open', 'Open'] ||
+        (('createdBy' in resource.data) && resource.data.createdBy == request.auth.uid) ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isValidId(campaignId) && isVerified() && isValidCampaign(incoming()) && (
+        isAdmin() || (
+          isBrandUser() &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().status == 'Pending Approval' &&
+          incoming().filledSlots == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(campaignId) && isVerified() && isValidCampaign(incoming()) && (
+        isAdmin() || (
+          // Action: Creator joins campaign (atomic +1 slot increment only)
+          (!('status' in existing()) || existing().status in ['Active', 'active', 'open', 'Open']) &&
+          (!('status' in existing()) || incoming().status == existing().status) &&
+          (!('createdBy' in existing()) || incoming().createdBy == existing().createdBy) &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+          incoming().updatedAt == request.time &&
+          incoming().filledSlots == existing().filledSlots + 1 &&
+          existing().filledSlots < existing().totalSlots &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['filledSlots', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(campaignId) && isAdmin();
+    }
+
+    // 6. Creator Activities (Private to owner creator; Admin reviews/approves)
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(activityId) && isVerified() && isValidActivity(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'Active' &&
+          incoming().deliverables.size() == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
+        )
+      );
+      allow update: if isValidId(activityId) && isVerified() && isValidActivity(incoming()) && (
+        isAdmin() || (
+          existing().creatorId == request.auth.uid &&
+          existing().status in ['Active', 'Submitted', 'Rejected'] &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().campaignId == existing().campaignId &&
+          incoming().rewardAmount == existing().rewardAmount &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().status in ['Active', 'Submitted'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deliverables', 'status', 'submittedAt', 'lastUpdatedAt', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+
+    // 7. Video Submissions (Real-time creator clip queue; only Admin approves/rejects)
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(submissionId) && isVerified() && isValidSubmission(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'Submitted' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId)) &&
+          exists(/databases/$(database)/documents/activities/$(incoming().activityId))
+        )
+      );
+      allow update: if isValidId(submissionId) && isVerified() && isAdmin() && isValidSubmission(incoming());
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // 8. Wallet Transactions (Creators read own, can only submit Pending items; only Admin approves/completes)
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(transactionId) && isVerified() && isValidTransaction(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'Pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            (incoming().type == 'Campaign Reward' && incoming().amount > 0) ||
+            (incoming().type == 'Withdrawal' && incoming().amount <= -10)
+          )
+        )
+      );
+      allow update: if isValidId(transactionId) && isVerified() && isAdmin() && isValidTransaction(incoming());
+      allow delete: if isValidId(transactionId) && isAdmin();
+    }
+
+    // 9. Payout Requests (Synchronized with Admin Dashboard; only Admin approves payouts)
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(payoutId) && isVerified() && isValidPayoutRequest(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'Pending' &&
+          incoming().amount >= 10 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(payoutId) && isVerified() && isAdmin() && isValidPayoutRequest(incoming());
+      allow delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    // 10. Payment Methods (Private to owner creator)
+    match /paymentMethods/{methodId} {
+      allow get: if isValidId(methodId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(methodId) && isVerified() && isValidPaymentMethod(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(methodId) && isVerified() && isValidPaymentMethod(incoming()) && (
+        isAdmin() || (
+          existing().creatorId == request.auth.uid &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isDefault', 'label', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(methodId) && isVerified() && (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    // 11. Social Accounts (Private to owner creator)
+    match /socialAccounts/{accountId} {
+      allow get: if isValidId(accountId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(accountId) && isVerified() && isValidSocialAccount(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(accountId) && isVerified() && isValidSocialAccount(incoming()) && (
+        isAdmin() || (
+          existing().creatorId == request.auth.uid &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().platform == existing().platform &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'connected', 'verified', 'handle', 'profileUrl', 'followers',
+            'engagementRate', 'verifiedAt', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(accountId) && isVerified() && (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    // 12. Notifications (Scoped to recipient userId)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) && (
+        isAdmin() || (
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // 13. Support Tickets (Private to owner creator)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isValidId(ticketId) && isVerified() && isValidSupportTicket(incoming()) && (
+        isAdmin() || (
+          incoming().creatorId == request.auth.uid &&
+          incoming().status == 'Open' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow update: if isValidId(ticketId) && isVerified() && isAdmin() && isValidSupportTicket(incoming());
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // 14. Migration Meta Markers (Admin only)
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isValidId(docId) && isAdmin()
+        && incoming().keys().hasAll(['migratedAt', 'migratedBy', 'source'])
+        && incoming().keys().hasOnly(['migratedAt', 'migratedBy', 'source'])
+        && isTimestampOrIso(incoming().migratedAt)
+        && isValidStr(incoming().migratedBy, 1, 128)
+        && isValidStr(incoming().source, 1, 64);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+  }
+}

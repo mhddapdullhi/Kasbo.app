@@ -1,0 +1,6 @@
+{
+  "name": "Cadence — Creator Rewards Marketplace",
+  "description": "Connect with verified brands, complete paid content campaigns across TikTok, Instagram, YouTube, and Facebook, track live review stages, and withdraw rewards securely.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

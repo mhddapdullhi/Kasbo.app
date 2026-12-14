@@ -1,0 +1,389 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and creator or brand profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["creator", "brand", "admin"] },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "handle": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "location": { "type": "string", "maxLength": 100 },
+        "avatarUrl": { "type": "string", "maxLength": 350000 },
+        "niche": { "type": "string", "maxLength": 100 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 300 },
+        "brandCategory": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 40 },
+        "showOnPublicLeaderboards": { "type": "boolean" },
+        "levelName": { "type": "string", "maxLength": 80 },
+        "levelNumber": { "type": "number" },
+        "completedCampaignsCount": { "type": "number" },
+        "nextLevelTarget": { "type": "number" },
+        "kycVerified": { "type": "boolean" },
+        "taxFormSubmitted": { "type": "boolean" },
+        "twoFactorEnabled": { "type": "boolean" },
+        "autoWithdrawThreshold": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "notificationPrefs": { "type": "object" },
+        "savedCampaignIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "status", "name", "email", "createdAt", "updatedAt"]
+    },
+    "CreatorRegistration": {
+      "title": "CreatorRegistration",
+      "description": "Creator onboarding registration visible to Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "niche": { "type": "string", "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "handle", "email", "status", "createdAt", "updatedAt"]
+    },
+    "BrandRegistration": {
+      "title": "BrandRegistration",
+      "description": "Brand onboarding registration visible to Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "brandCategory": { "type": "string", "maxLength": 80 },
+        "website": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "active", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "contactName", "contactEmail", "status", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Paid brand content campaign published to Discover.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["Active", "Pending Approval", "Paused", "Completed"] },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "brandCategory": { "type": "string", "maxLength": 80 },
+        "contentLabel": { "type": "string", "enum": ["Music", "Logo", "Clipping", "UGC"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "accentTone": { "type": "string", "maxLength": 32 },
+        "contentRequirement": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "fullBrief": { "type": "string", "maxLength": 2000 },
+        "rules": { "type": "array" },
+        "deliverablesRequired": { "type": "number" },
+        "deliverableFormat": { "type": "string", "maxLength": 80 },
+        "rewardAmount": { "type": "number" },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "platform": { "type": "string", "enum": ["TikTok", "Instagram", "YouTube", "Facebook"] },
+        "verificationRequired": { "type": "boolean" },
+        "minFollowers": { "type": "number" },
+        "totalSlots": { "type": "number" },
+        "filledSlots": { "type": "number" },
+        "totalBudget": { "type": "number" },
+        "paidOutAmount": { "type": "number" },
+        "rateLabel": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "createdBy",
+        "status",
+        "brandName",
+        "title",
+        "contentRequirement",
+        "deliverablesRequired",
+        "rewardAmount",
+        "deadline",
+        "platform",
+        "totalSlots",
+        "filledSlots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreatorActivity": {
+      "title": "CreatorActivity",
+      "description": "Creator participation and deliverable tracking for a campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "maxLength": 100 },
+        "creatorHandle": { "type": "string", "maxLength": 80 },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["Active", "Submitted", "Under Review", "Approved", "Rejected", "Completed"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "lastUpdatedAt": { "type": "string", "format": "date-time" },
+        "deliverables": { "type": "array" },
+        "rewardAmount": { "type": "number" },
+        "brandFeedback": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "campaignId", "status", "joinedAt", "lastUpdatedAt", "deliverables", "rewardAmount", "createdAt", "updatedAt"]
+    },
+    "VideoSubmission": {
+      "title": "VideoSubmission",
+      "description": "Individual creator video clip submission synchronized with Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignTitle": { "type": "string", "maxLength": 160 },
+        "brandName": { "type": "string", "maxLength": 100 },
+        "platform": { "type": "string", "enum": ["TikTok", "Instagram", "YouTube", "Facebook"] },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "maxLength": 100 },
+        "creatorHandle": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mediaUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "platformHandle": { "type": "string", "maxLength": 80 },
+        "caption": { "type": "string", "maxLength": 600 },
+        "format": { "type": "string", "enum": ["Video", "Reel", "Short", "Post"] },
+        "status": { "type": "string", "enum": ["Submitted", "Under Review", "Approved", "Rejected"] },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "rewardAmount": { "type": "number" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "activityId",
+        "campaignId",
+        "platform",
+        "creatorId",
+        "title",
+        "mediaUrl",
+        "format",
+        "status",
+        "submittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Synchronized creator reward and withdrawal payout ledger record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["Campaign Reward", "Withdrawal"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "counterparty": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Pending", "Processing", "Completed", "Failed"] },
+        "amount": { "type": "number" },
+        "fee": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "referenceCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "paymentMethodId": { "type": "string", "maxLength": 128 },
+        "gateway": { "type": "string", "maxLength": 60 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "activityId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "type", "title", "counterparty", "status", "amount", "fee", "netAmount", "referenceCode", "createdAt", "updatedAt"]
+    },
+    "PaymentMethod": {
+      "title": "PaymentMethod",
+      "description": "Creator's private verified payout destination (including Somalia mobile money).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gateway": { "type": "string", "enum": ["Stripe Express", "Bank ACH", "Instant Debit", "PayPal", "EVC Plus", "ZAAD", "Sahal", "eDahab"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "maskedAccount": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "institution": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isDefault": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "payoutSpeed": { "type": "string", "maxLength": 60 },
+        "feeLabel": { "type": "string", "maxLength": 60 },
+        "addedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "gateway", "label", "maskedAccount", "institution", "isDefault", "verified", "createdAt", "updatedAt"]
+    },
+    "SocialAccount": {
+      "title": "SocialAccount",
+      "description": "Creator's private linked social channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["TikTok", "Instagram", "YouTube", "Facebook"] },
+        "connected": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "handle": { "type": "string", "maxLength": 80 },
+        "profileUrl": { "type": "string", "maxLength": 400 },
+        "followers": { "type": "number" },
+        "engagementRate": { "type": "string", "maxLength": 20 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "platform", "connected", "verified", "followers", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Private user notification event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "kind": { "type": "string", "enum": ["campaign", "review", "wallet", "social"] },
+        "targetTab": { "type": "string", "enum": ["discover", "activity", "analytics", "wallet", "profile"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "message", "kind", "targetTab", "read", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Creator support ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["Open", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "subject", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "MigrationMarker": {
+      "title": "MigrationMarker",
+      "description": "Idempotent marker preventing duplicate or destructive re-migration.",
+      "type": "object",
+      "properties": {
+        "migratedAt": { "type": "string", "format": "date-time" },
+        "migratedBy": { "type": "string", "maxLength": 128 },
+        "source": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["migratedAt", "migratedBy", "source"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Withdrawal payout request synchronized between Creator Wallet and Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "maxLength": 100 },
+        "creatorEmail": { "type": "string", "maxLength": 160 },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paymentMethodId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gateway": { "type": "string", "enum": ["Stripe Express", "Bank ACH", "Instant Debit", "PayPal", "EVC Plus", "ZAAD", "Sahal", "eDahab"] },
+        "maskedAccount": { "type": "string", "maxLength": 32 },
+        "amount": { "type": "number" },
+        "fee": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Pending", "Processing", "Completed", "Failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "transactionId", "gateway", "amount", "fee", "netAmount", "referenceCode", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user account profiles and roles (creator, brand, admin)."
+    },
+    "/creators/{creatorId}": {
+      "schema": "CreatorRegistration",
+      "description": "Creator registrations synchronized with Admin Dashboard."
+    },
+    "/brands/{brandId}": {
+      "schema": "BrandRegistration",
+      "description": "Brand registrations synchronized with Admin Dashboard."
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Admin role grant records."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "Campaign",
+      "description": "Brand and Admin-published content campaigns visible in Discover."
+    },
+    "/activities/{activityId}": {
+      "schema": "CreatorActivity",
+      "description": "Creator campaign joins and deliverable status."
+    },
+    "/submissions/{submissionId}": {
+      "schema": "VideoSubmission",
+      "description": "Real-time creator video submissions reviewed by Admin."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "WalletTransaction",
+      "description": "Synchronized reward credits and payout withdrawal records."
+    },
+    "/payouts/{payoutId}": {
+      "schema": "PayoutRequest",
+      "description": "Synchronized payout requests awaiting or settled by Admin."
+    },
+    "/paymentMethods/{methodId}": {
+      "schema": "PaymentMethod",
+      "description": "Private creator payout methods."
+    },
+    "/socialAccounts/{accountId}": {
+      "schema": "SocialAccount",
+      "description": "Private creator social accounts."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "NotificationItem",
+      "description": "User-scoped notifications."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": "SupportTicket",
+      "description": "Private creator support tickets."
+    },
+    "/meta/{docId}": {
+      "schema": "MigrationMarker",
+      "description": "Migration tracking markers managed by Admin."
+    }
+  }
+}
